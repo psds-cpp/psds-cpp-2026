@@ -1,4 +1,30 @@
 {
+  "week_07": {
+    "deadline": "2026-11-28 23:59",
+    "tasks": {
+      "make_unique": {
+        "max_score": 100,
+        "description": "Создать умный указатель"
+      },
+      "array": {
+        "max_score": 200,
+        "description": "Массив на стеке"
+      },
+      "print_containers": {
+        "max_score": 200,
+        "description": "Печать контейнеров"
+      },
+      "validator": {
+        "max_score": 200,
+        "description": "Цепочка проверок"
+      },
+      "parse_enum": {
+        "max_score": 300,
+        "description": "Парсинг перечисления"
+      }
+    }
+  },
+
   "week_06": {
     "deadline": "2026-11-20 23:59",
     "tasks": {

@@ -1,0 +1,30 @@
+name: Testing Tasks Week 07
+
+env:
+  WEEK: &week week_07
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Select tasks to test'
+        required: true
+        type: choice
+        default: 'all'
+        options:
+          - all
+          - make_unique
+          - array
+          - print_containers
+          - validator
+          - parse_enum
+
+  schedule:
+    - cron: '59 20 28 11 *'  # UTC: 20:59 = 23:59 MSK 28 November
+
+jobs:
+  test:
+    uses: ./.github/workflows/run_tests.yml
+    with:
+      week: *week
+      task: ${{ github.event_name == 'schedule' && 'all' || inputs.task }}
