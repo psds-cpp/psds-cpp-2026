@@ -3,10 +3,12 @@
 
 #include "array.cpp"
 
+#include <algorithm>
+#include <cstring>
+#include <new>
+#include <numeric>
 #include <string>
 #include <sstream>
-#include <algorithm>
-#include <numeric>
 #include <type_traits>
 
 
@@ -86,7 +88,7 @@ TEST(ArrayTest, DefaultConstructor) {
 }
 
 TEST(ArrayTest, SizeZero) {
-    Array<int, 0> empty;
+    Array<int, 0> empty{};
     EXPECT_EQ(empty.Size(), 0);
     EXPECT_TRUE(empty.Empty());
 }
@@ -104,6 +106,41 @@ TEST(ArrayTest, InitializerListConstructor) {
     Array<int, 5> arr2 = {10, 20};
     EXPECT_EQ(arr2[0], 10);
     EXPECT_EQ(arr2[1], 20);
+    EXPECT_EQ(arr2[2], 0);
+    EXPECT_EQ(arr2[3], 0);
+    EXPECT_EQ(arr2[4], 0);
+
+    Array<std::string, 3> arr3 = {"a"};
+    EXPECT_EQ(arr3[0], "a");
+    EXPECT_EQ(arr3[1], "");
+    EXPECT_EQ(arr3[2], "");
+}
+
+TEST(ArrayTest, InitializerListShortFillsTailWithDefault) {
+    // Constructing over "dirty" memory: the tail must be value-initialized, not garbage
+    using Arr = Array<int, 5>;
+    alignas(Arr) unsigned char buffer[sizeof(Arr)];
+    std::memset(buffer, 0xAB, sizeof(buffer));
+    Arr* arr = new (buffer) Arr{7, 8};
+    EXPECT_EQ((*arr)[0], 7);
+    EXPECT_EQ((*arr)[1], 8);
+    EXPECT_EQ((*arr)[2], 0);
+    EXPECT_EQ((*arr)[3], 0);
+    EXPECT_EQ((*arr)[4], 0);
+    arr->~Arr();
+}
+
+TEST(ArrayTest, InitializerListLongerIgnoresExtra) {
+    Array<int, 2> arr = {1, 2, 3, 4, 5};
+    EXPECT_EQ(arr[0], 1);
+    EXPECT_EQ(arr[1], 2);
+
+    TestObject::ResetCounters();
+    {
+        Array<TestObject, 1> objs = {TestObject(1), TestObject(2)};
+        EXPECT_EQ(objs[0].GetValue(), 1);
+    }
+    EXPECT_EQ(TestObject::AliveCount(), 0);
 }
 
 TEST(ArrayTest, CopyConstructor) {
@@ -168,8 +205,11 @@ TEST(ArrayTest, CopyAssignment) {
         EXPECT_EQ(arr2[1].GetValue(), 20);
         EXPECT_EQ(arr2[2].GetValue(), 30);
 
-        arr2 = arr2;
+        Array<TestObject, 3>& self = arr2;
+        arr2 = self;
         EXPECT_EQ(TestObject::CopyCount(), copyBefore + 3);
+        EXPECT_EQ(arr2[0].GetValue(), 10);
+        EXPECT_EQ(arr2[2].GetValue(), 30);
     }
 }
 
@@ -191,8 +231,10 @@ TEST(ArrayTest, MoveAssignment) {
         EXPECT_EQ(arr2[1].GetValue(), 20);
         EXPECT_EQ(arr2[2].GetValue(), 30);
 
-        arr2 = static_cast<Array<TestObject, 3>&&>(arr2);
+        Array<TestObject, 3>& self = arr2;
+        arr2 = std::move(self);
     }
+    EXPECT_EQ(TestObject::AliveCount(), 0);
 }
 
 TEST(ArrayTest, ElementAccess) {
@@ -235,7 +277,23 @@ TEST(ArrayTest, ConstElementAccess) {
 
     static_assert(std::is_same_v<decltype(arr[0]), const int&>);
     static_assert(std::is_same_v<decltype(arr.Front()), const int&>);
+    static_assert(std::is_same_v<decltype(arr.Back()), const int&>);
     static_assert(std::is_same_v<decltype(arr.Data()), const int*>);
+}
+
+TEST(ArrayTest, AccessReturnTypes) {
+    Array<int, 3> arr = {1, 2, 3};
+    static_assert(std::is_same_v<decltype(arr[0]), int&>);
+    static_assert(std::is_same_v<decltype(arr.Front()), int&>);
+    static_assert(std::is_same_v<decltype(arr.Back()), int&>);
+    static_assert(std::is_same_v<decltype(arr.Data()), int*>);
+    static_assert(std::is_same_v<decltype(arr.begin()), int*>);
+    static_assert(std::is_same_v<decltype(arr.end()), int*>);
+    static_assert(std::is_same_v<decltype(arr.cbegin()), const int*>);
+    static_assert(std::is_same_v<decltype(arr.cend()), const int*>);
+    EXPECT_EQ(&arr.Front(), arr.Data());
+    EXPECT_EQ(&arr.Back(), arr.Data() + 2);
+    EXPECT_EQ(arr.end() - arr.begin(), 3);
 }
 
 TEST(ArrayTest, FillMethod) {
@@ -316,6 +374,29 @@ TEST(ArrayTest, Iterators) {
         EXPECT_EQ(*it, expected);
         expected += 2;
     }
+
+    expected = 2;
+    for (const auto& elem : constArr) {
+        EXPECT_EQ(elem, expected);
+        expected += 2;
+    }
+    static_assert(std::is_same_v<decltype(constArr.begin()), const int*>);
+    static_assert(std::is_same_v<decltype(constArr.end()), const int*>);
+    EXPECT_EQ(std::accumulate(constArr.begin(), constArr.end(), 0), 30);
+}
+
+TEST(ArrayTest, ZeroSizeIteration) {
+    Array<int, 0> empty{};
+    EXPECT_EQ(empty.begin(), empty.end());
+    EXPECT_EQ(empty.cbegin(), empty.cend());
+    int count = 0;
+    for ([[maybe_unused]] int x : empty) {
+        ++count;
+    }
+    EXPECT_EQ(count, 0);
+    Array<int, 0> other{};
+    EXPECT_TRUE(empty == other);
+    EXPECT_FALSE(empty < other);
 }
 
 TEST(ArrayTest, EqualityOperators) {
@@ -362,6 +443,40 @@ TEST(ArrayTest, RelationalOperators) {
     EXPECT_FALSE(arr1 > arr4);
 }
 
+TEST(ArrayTest, LexicographicFirstDifferenceDecides) {
+    const Array<int, 3> small = {1, 9, 9};
+    const Array<int, 3> big = {2, 0, 0};
+
+    EXPECT_TRUE(small < big);
+    EXPECT_FALSE(big < small);
+    EXPECT_TRUE(big > small);
+    EXPECT_FALSE(small > big);
+    EXPECT_TRUE(small <= big);
+    EXPECT_FALSE(big <= small);
+    EXPECT_TRUE(big >= small);
+    EXPECT_FALSE(small >= big);
+
+    const Array<int, 3> mid = {1, 9, 0};
+    EXPECT_TRUE(mid < small);
+    EXPECT_FALSE(small < mid);
+
+    const Array<std::string, 2> s1 = {"abc", "z"};
+    const Array<std::string, 2> s2 = {"abd", "a"};
+    EXPECT_TRUE(s1 < s2);
+    EXPECT_TRUE(s1 != s2);
+}
+
+TEST(ArrayTest, ComparisonRequiresOnlyEqualAndLess) {
+    const Array<TestObject, 2> a = {TestObject(1), TestObject(5)};
+    const Array<TestObject, 2> b = {TestObject(2), TestObject(0)};
+    EXPECT_TRUE(a < b);
+    EXPECT_TRUE(a <= b);
+    EXPECT_TRUE(b > a);
+    EXPECT_TRUE(b >= a);
+    EXPECT_TRUE(a != b);
+    EXPECT_FALSE(a == b);
+}
+
 TEST(ArrayTest, GetFunction) {
     Array<int, 5> arr = {1, 2, 3, 4, 5};
 
@@ -381,6 +496,15 @@ TEST(ArrayTest, GetFunction) {
     Array<int, 3> temp = {10, 20, 30};
     int&& rvalue = get<1>(std::move(temp));
     EXPECT_EQ(rvalue, 20);
+    EXPECT_EQ(&rvalue, &temp[1]);
+    static_assert(std::is_same_v<decltype(get<1>(std::move(temp))), int&&>);
+
+    EXPECT_EQ(get<2>(Array<int, 3>{1, 2, 3}), 3);
+
+    Array<std::string, 2> strs = {"moved", "stay"};
+    std::string taken = get<0>(std::move(strs));
+    EXPECT_EQ(taken, "moved");
+    EXPECT_EQ(strs[1], "stay");
 }
 
 TEST(ArrayTest, STLCompatibility) {

@@ -1,5 +1,5 @@
 add_subdirectory(make_unique)
-add_subdirectory(array)
-add_subdirectory(print_containers)
 add_subdirectory(validator)
+add_subdirectory(print_containers)
+add_subdirectory(array)
 add_subdirectory(parse_enum)

@@ -41,10 +41,6 @@ enum class StorageFlag : uint32_t {
     ALL = INTERNAL | READ_ONLY | CYCLIC | ENCRYPT | SIGN | SYSTEM  // 63
 };
 
-constexpr StorageFlag operator|(StorageFlag lhs, StorageFlag rhs) {
-    return static_cast<StorageFlag>(static_cast<uint32_t>(lhs) | static_cast<uint32_t>(rhs));
-}
-
 enum class CmsResult : uint8_t {
     SIGNATURE_NOT_VERIFIED,
     SIGNATURE_VERIFIED,
@@ -124,9 +120,9 @@ TEST(SmallSigned, FullRangeRoundTrip) {
     const auto maxV = SmallSigned::MAX;
     const auto minV = SmallSigned::MIN;
     for (int value = -128; value <= 127; ++value) {
-        auto reselt = ParseEnum<SmallSigned>(std::to_string(value), maxV, minV);
-        ASSERT_TRUE(reselt) << "value=" << value;
-        EXPECT_EQ(static_cast<int>(*reselt), value);
+        auto result = ParseEnum<SmallSigned>(std::to_string(value), maxV, minV);
+        ASSERT_TRUE(result) << "value=" << value;
+        EXPECT_EQ(static_cast<int>(*result), value);
     }
 }
 
@@ -381,7 +377,7 @@ TEST(MalformedInput, Rejected) {
     const auto maxV = ErrorCode::UNKNOWN;
     const auto minV = ErrorCode::SCM_INVALID_REPLY;
     for (const char* str : {"", "-", "+5", " 5", "5 ", "1-2", "--5", "abc", "12a", "a12", "0x10",
-        "1e5", "1.5", "\t5", "5\n"}) {
+        "1e5", "1.5", "\t5", "5\n", "1/", "1:", "/", ":", "-+5", "- 5", "5-"}) {
         EXPECT_FALSE(ParseEnum<ErrorCode>(str, maxV, minV)) << "input=\"" << str << '\"';
     }
 }
@@ -392,4 +388,43 @@ TEST(MalformedInput, NegativeZeroIsValid) {
     auto result = ParseEnum<ErrorCode>("-0", maxV, minV);
     ASSERT_TRUE(result);
     EXPECT_EQ(static_cast<int32_t>(*result), 0);
+}
+
+TEST(MalformedInput, AcceptsStdStringAndLiteral) {
+    const auto maxV = ErrorCode::UNKNOWN;
+    const auto minV = ErrorCode::SCM_INVALID_REPLY;
+    const std::string str = "3";
+    auto from_string = ParseEnum<ErrorCode>(str, maxV, minV);
+    auto from_literal = ParseEnum<ErrorCode>("3", maxV, minV);
+    ASSERT_TRUE(from_string);
+    ASSERT_TRUE(from_literal);
+    EXPECT_EQ(*from_string, ErrorCode::INVALID_PARAM_VALUE);
+    EXPECT_EQ(*from_literal, ErrorCode::INVALID_PARAM_VALUE);
+}
+
+TEST(Contract, ReturnType) {
+    static_assert(std::is_same_v<decltype(ParseEnum<ErrorCode>(std::string("1"),
+        ErrorCode::UNKNOWN, ErrorCode::SCM_INVALID_REPLY)), std::optional<ErrorCode>>);
+    static_assert(std::is_same_v<decltype(ParseEnum<SmallUnsigned>("1", SmallUnsigned::MAX,
+        SmallUnsigned::MIN)), std::optional<SmallUnsigned>>);
+}
+
+TEST(StorageFlag, FullUint32RangeNoWrap) {
+    const auto maxV = static_cast<StorageFlag>(std::numeric_limits<uint32_t>::max());
+    const auto minV = static_cast<StorageFlag>(0);
+    auto top = ParseEnum<StorageFlag>("4294967295", maxV, minV);
+    ASSERT_TRUE(top);
+    EXPECT_EQ(static_cast<uint32_t>(*top), std::numeric_limits<uint32_t>::max());
+    EXPECT_FALSE(ParseEnum<StorageFlag>("4294967296", maxV, minV));   // would wrap to 0
+    EXPECT_FALSE(ParseEnum<StorageFlag>("4294967297", maxV, minV));   // would wrap to 1
+    EXPECT_FALSE(ParseEnum<StorageFlag>("8589934592", maxV, minV));   // 2^33
+}
+
+TEST(LargeSigned, NegativeZeroAndLeadingZeros) {
+    auto zero = ParseEnum<LargeSigned>("-0", LargeSigned::MAX, LargeSigned::MIN);
+    ASSERT_TRUE(zero);
+    EXPECT_EQ(static_cast<int64_t>(*zero), 0);
+    auto min = ParseEnum<LargeSigned>("-0009223372036854775808", LargeSigned::MAX, LargeSigned::MIN);
+    ASSERT_TRUE(min);
+    EXPECT_EQ(static_cast<int64_t>(*min), std::numeric_limits<int64_t>::min());
 }

@@ -3,6 +3,13 @@
 
 #include "make_unique.cpp"
 
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
 
 struct CtorTracker {
     static inline int default_ctor = 0;
@@ -343,4 +350,28 @@ TEST(MakeUniqueTest, PerfectForwardingCopyVsMove) {
 
     EXPECT_EQ(CopyMoveTracker::getCopyCount(), 1);
     EXPECT_EQ(CopyMoveTracker::getMoveCount(), 1);
+}
+
+TEST(MakeUniqueTest, MoveOnlyObjectIsMoved) {
+    CtorTracker::reset();
+    {
+        MoveOnly original(7);
+        auto ptr = MakeUnique<MoveOnly>(std::move(original));
+        EXPECT_EQ(ptr->getValue(), 7);
+        EXPECT_EQ(original.getValue(), 0);
+    }
+    EXPECT_EQ(CtorTracker::move_ctor, 1);
+    EXPECT_EQ(CtorTracker::dtor_calls, 2);
+}
+
+TEST(MakeUniqueTest, NonConstLvalueReferenceArgument) {
+    struct Binder {
+        int& ref;
+        explicit Binder(int& r) : ref(r) {}
+    };
+    int value = 1;
+    auto ptr = MakeUnique<Binder>(value);
+    ptr->ref = 42;
+    EXPECT_EQ(value, 42);
+    static_assert(std::is_same_v<decltype(ptr), std::unique_ptr<Binder>>);
 }
