@@ -6,17 +6,17 @@
         "max_score": 100,
         "description": "Создать умный указатель"
       },
-      "array": {
-        "max_score": 200,
-        "description": "Массив на стеке"
+      "validator": {
+        "max_score": 100,
+        "description": "Цепочка проверок"
       },
       "print_containers": {
         "max_score": 200,
         "description": "Печать контейнеров"
       },
-      "validator": {
-        "max_score": 200,
-        "description": "Цепочка проверок"
+      "array": {
+        "max_score": 300,
+        "description": "Массив на стеке"
       },
       "parse_enum": {
         "max_score": 300,
