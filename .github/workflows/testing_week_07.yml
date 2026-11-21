@@ -14,9 +14,9 @@ on:
         options:
           - all
           - make_unique
-          - array
-          - print_containers
           - validator
+          - print_containers
+          - array
           - parse_enum
 
   schedule:
