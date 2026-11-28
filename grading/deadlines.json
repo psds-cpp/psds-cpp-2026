@@ -1,4 +1,22 @@
 {
+  "week_08": {
+    "deadline": "2026-12-04 23:59",
+    "tasks": {
+      "shapes": {
+        "max_score": 200,
+        "description": "Фигуры"
+      },
+      "logger": {
+        "max_score": 300,
+        "description": "Логгер"
+      },
+      "commands": {
+        "max_score": 500,
+        "description": "Команды"
+      }
+    }
+  },
+
   "week_07": {
     "deadline": "2026-11-28 23:59",
     "tasks": {
