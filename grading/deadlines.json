@@ -1,4 +1,22 @@
 {
+  "week_09": {
+    "deadline": "2026-12-11 23:59",
+    "tasks": {
+      "e_class": {
+        "max_score": 200,
+        "description": "Классификация исключений"
+      },
+      "functors": {
+        "max_score": 300,
+        "description": "Функторы"
+      },
+      "result_class": {
+        "max_score": 500,
+        "description": "Результат выполнения"
+      }
+    }
+  },
+
   "week_08": {
     "deadline": "2026-12-04 23:59",
     "tasks": {

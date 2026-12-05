@@ -1,0 +1,3 @@
+add_subdirectory(e_class)
+add_subdirectory(functors)
+add_subdirectory(result_class)
