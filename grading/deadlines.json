@@ -1,4 +1,14 @@
 {
+  "week_10": {
+    "deadline": "2026-12-14 23:59",
+    "tasks": {
+      "deque": {
+        "max_score": 1000,
+        "description": "Двусторонняя очередь"
+      }
+    }
+  },
+
   "week_09": {
     "deadline": "2026-12-11 23:59",
     "tasks": {
